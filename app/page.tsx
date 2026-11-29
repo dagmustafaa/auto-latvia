@@ -778,7 +778,25 @@ export default function HomePage() {
   const [editDesc, setEditDesc] = useState("");
   const [isSavingEdit, setIsSavingEdit] = useState(false);
 
-  const [messagesList, setMessagesList] = useState<ChatMessage[]>([]);
+  const [messagesList, setMessagesList] = useState<ChatMessage[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = window.localStorage.getItem("autolatvia_messages_v1");
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem("autolatvia_messages_v1", JSON.stringify(messagesList));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [messagesList]);
   const [notificationsList, setNotificationsList] = useState<UserNotification[]>([]);
   const [chatDraft, setChatDraft] = useState("");
   const [chatSentFeedback, setChatSentFeedback] = useState("");
