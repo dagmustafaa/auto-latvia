@@ -2553,9 +2553,7 @@ export default function HomePage() {
                             text: formatted,
                             created_at: new Date().toISOString(),
                             sender_id: user?.id || "guest",
-                            receiver_id: String((activeListing as unknown as Record<string, unknown>).user_id || "seller"),
-                            body: formatted,
-                            is_read: false,
+                            receiver_id: String((activeListing as unknown as Record<string, unknown>).user_id || "demo-seller"),
                           } as unknown as ChatMessage,
                           ...(Array.isArray(prev) ? prev : []),
                         ]);
