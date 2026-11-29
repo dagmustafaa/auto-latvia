@@ -1847,57 +1847,200 @@ export default function HomePage() {
                 </div>
               )}
 
-              {accountTab === "messages" && (
-                <div className="space-y-3">
-                  {messagesList.length === 0 ? (
-                    <p className="text-xs text-slate-400">No messages yet.</p>
-                  ) : (
-                    messagesList.map((m) => {
-                      const otherUserId = m.sender_id === user?.id ? m.receiver_id : m.sender_id;
-                      const relatedListing = allListings.find((l) => l.id === m.listing_id);
-                      return (
-                        <div
-                          key={m.id}
-                          className="rounded-2xl border border-white/10 bg-[#121826] p-3.5"
-                        >
-                          <div className="flex items-center justify-between text-[11px] text-slate-400">
-                            <span className="font-bold text-amber-400">{m.listing_title}</span>
-                            <span>
-                              {m.sender_name || "You"}{m.created_at && !Number.isNaN(Date.parse(String(m.created_at))) ? ` • ${new Date(String(m.created_at)).toLocaleDateString()}` : ""}
-                            </span>
-                          </div>
-                          <p className="mt-1.5 text-xs text-white">{m.body}</p>
-                          {relatedListing && (
-                            <div className="mt-2.5 flex gap-2">
-                              <input
-                                type="text"
-                                value={chatReplyText[m.id] || ""}
-                                onChange={(e) =>
-                                  setChatReplyText((prev) => ({ ...prev, [m.id]: e.target.value }))
-                                }
-                                placeholder={t.msgPlaceholder}
-                                className="flex-1 rounded-xl border border-white/15 bg-[#0b0f17] px-3 py-1.5 text-xs text-white"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const txt = chatReplyText[m.id] || "";
-                                  if (!txt.trim()) return;
-                                  handleSendMessageToSeller(relatedListing, txt, otherUserId);
-                                  setChatReplyText((prev) => ({ ...prev, [m.id]: "" }));
-                                }}
-                                className="rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-slate-950 cursor-pointer"
-                              >
-                                {t.sendBtnShort}
-                              </button>
+              {accountTab === "messages" && (() => {
+                const safeMsgs = Array.isArray(messagesList) ? messagesList : [];
+                if (safeMsgs.length === 0) {
+                  return <p className="text-xs text-slate-400">No messages yet.</p>;
+                }
+
+                const grouped = new Map<string, typeof safeMsgs>();
+                for (const m of safeMsgs) {
+                  const key = String(m.listing_id || "general");
+                  const arr = grouped.get(key) ?? [];
+                  arr.push(m);
+                  grouped.set(key, arr);
+                }
+
+                const threads = Array.from(grouped.entries()).map(([listingId, items]) => {
+                  const sorted = [...items].sort((a, b) => {
+                    const ta = a.created_at ? Date.parse(String(a.created_at)) : 0;
+                    const tb = b.created_at ? Date.parse(String(b.created_at)) : 0;
+                    return (Number.isNaN(ta) ? 0 : ta) - (Number.isNaN(tb) ? 0 : tb);
+                  });
+                  const first = sorted[0];
+                  const last = sorted[sorted.length - 1];
+                  const title =
+                    String((first as unknown as Record<string, unknown>)?.listing_title ?? "") ||
+                    allListings.find((l) => String(l.id) === listingId)?.model ||
+                    "Listing Chat";
+                  return { listingId, title, messages: sorted, last };
+                });
+
+                const activeThreadId =
+                  chatReplyText["__active_thread__"] &&
+                  threads.some((th) => th.listingId === chatReplyText["__active_thread__"])
+                    ? chatReplyText["__active_thread__"]
+                    : threads[0].listingId;
+
+                const currentThread =
+                  threads.find((th) => th.listingId === activeThreadId) ?? threads[0];
+
+                const targetListing =
+                  allListings.find((l) => String(l.id) === currentThread.listingId) ??
+                  ({
+                    id: currentThread.listingId,
+                    title: currentThread.title,
+                    model: currentThread.title,
+                    brand: "",
+                    user_id: String(
+                      (currentThread.last as unknown as Record<string, unknown>)?.receiver_id ?? ""
+                    ),
+                  } as unknown as (typeof allListings)[number]);
+
+                const draftKey = `draft_${currentThread.listingId}`;
+                const draftValue = chatReplyText[draftKey] || "";
+
+                const sendConsecutive = () => {
+                  const trimmed = draftValue.trim();
+                  if (!trimmed) return;
+                  const rec = currentThread.last as unknown as Record<string, unknown>;
+                  const otherId =
+                    rec?.sender_id === user?.id
+                      ? String(rec?.receiver_id || "")
+                      : String(rec?.sender_id || "");
+
+                  if (targetListing && (targetListing as unknown as { user_id?: string }).user_id) {
+                    setChatDraft(trimmed);
+                    void handleSendMessageToSeller(targetListing, trimmed, otherId || undefined);
+                  } else {
+                    setMessagesList((prev) => [
+                      ...(Array.isArray(prev) ? prev : []),
+                      {
+                        id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                        listing_id: currentThread.listingId,
+                        listing_title: currentThread.title,
+                        sender_name: userName || "You",
+                        body: trimmed,
+                        text: trimmed,
+                        created_at: new Date().toISOString(),
+                        sender_id: user?.id || "guest",
+                        receiver_id: otherId || "demo-seller",
+                      } as unknown as (typeof safeMsgs)[number],
+                    ]);
+                  }
+                  setChatReplyText((prev) => ({ ...prev, [draftKey]: "" }));
+                };
+
+                return (
+                  <div className="grid gap-3 md:grid-cols-12 rounded-2xl border border-white/10 bg-[#121826] p-3">
+                    <div className="md:col-span-4 space-y-1.5 border-b border-white/10 pb-3 md:border-b-0 md:border-r md:pb-0 md:pr-3">
+                      {threads.map((th) => {
+                        const isSel = th.listingId === currentThread.listingId;
+                        const lastRec = th.last as unknown as Record<string, unknown>;
+                        const lastText = String(lastRec?.body ?? lastRec?.text ?? "");
+                        return (
+                          <button
+                            key={th.listingId}
+                            type="button"
+                            onClick={() =>
+                              setChatReplyText((prev) => ({
+                                ...prev,
+                                ["__active_thread__"]: th.listingId,
+                              }))
+                            }
+                            className={`w-full rounded-xl px-3 py-2.5 text-left transition cursor-pointer ${
+                              isSel
+                                ? "bg-amber-400/15 border border-amber-400/50 text-white"
+                                : "bg-[#0b0f17]/70 border border-white/5 text-slate-300 hover:bg-white/5"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="truncate text-xs font-extrabold text-amber-400">
+                                {th.title}
+                              </span>
+                              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold text-slate-200">
+                                {th.messages.length}
+                              </span>
                             </div>
-                          )}
+                            <div className="mt-1 truncate text-[11px] text-slate-400">
+                              {lastText || "..."}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="md:col-span-8 flex flex-col justify-between min-h-[320px]">
+                      <div className="border-b border-white/10 pb-2.5 mb-3 flex items-center justify-between">
+                        <div className="text-xs font-extrabold text-white">{currentThread.title}</div>
+                        <div className="text-[11px] text-slate-400">
+                          {currentThread.messages.length} {lang === "lv" ? "ziņojumi" : lang === "ru" ? "сообщений" : "messages"}
                         </div>
-                      );
-                    })
-                  )}
-                </div>
-              )}
+                      </div>
+
+                      <div className="flex-1 space-y-2 max-h-[340px] overflow-y-auto pr-1">
+                        {currentThread.messages.map((m, idx) => {
+                          const rec = m as unknown as Record<string, unknown>;
+                          const msgText = String(rec?.body ?? rec?.text ?? "");
+                          const isMine = !rec?.sender_id || rec.sender_id === user?.id || rec.sender_id === "guest";
+                          const timeStr =
+                            m.created_at && !Number.isNaN(Date.parse(String(m.created_at)))
+                              ? new Date(String(m.created_at)).toLocaleTimeString([], {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })
+                              : "";
+                          return (
+                            <div
+                              key={String(m.id ?? idx)}
+                              className={`flex flex-col ${isMine ? "items-end" : "items-start"}`}
+                            >
+                              <div
+                                className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
+                                  isMine
+                                    ? "bg-amber-400 text-slate-950 font-semibold rounded-br-sm"
+                                    : "bg-[#0b0f17] border border-white/10 text-slate-100 rounded-bl-sm"
+                                }`}
+                              >
+                                {msgText}
+                              </div>
+                              <span className="mt-0.5 px-1 text-[10px] text-slate-500">
+                                {String(rec?.sender_name || (isMine ? "You" : "Seller"))}
+                                {timeStr ? ` • ${timeStr}` : ""}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className="mt-3 pt-2.5 border-t border-white/10 flex gap-2">
+                        <input
+                          type="text"
+                          value={draftValue}
+                          onChange={(e) =>
+                            setChatReplyText((prev) => ({ ...prev, [draftKey]: e.target.value }))
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && !e.shiftKey) {
+                              e.preventDefault();
+                              sendConsecutive();
+                            }
+                          }}
+                          placeholder={t.msgPlaceholder}
+                          className="flex-1 rounded-xl border border-white/15 bg-[#0b0f17] px-3 py-2 text-xs text-white focus:border-amber-400/60 focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={sendConsecutive}
+                          className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-300 cursor-pointer"
+                        >
+                          {t.sendBtnShort}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {accountTab === "notifications" && (
                 <div className="space-y-2.5">
