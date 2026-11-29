@@ -1391,7 +1391,7 @@ export default function HomePage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#0b0f17] text-slate-100">
+    <div className="flex min-h-screen flex-col bg-[#0b0f17] text-slate-100 overflow-x-clip">
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0b0f17]/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <button
@@ -1505,7 +1505,7 @@ export default function HomePage() {
                 <div className="truncate text-[11px] text-slate-400">{user.email}</div>
               </div>
 
-              <nav className="space-y-1 text-xs">
+              <nav className="flex gap-1.5 overflow-x-auto pb-1 text-xs lg:block lg:space-y-1 lg:overflow-visible lg:pb-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -3113,7 +3113,7 @@ export default function HomePage() {
                     {onlySaved ? t.noSavedListings : "0"}
                   </div>
                 ) : (
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  <div className="grid w-full min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     {filtered.map((item) => {
                       const activeIdx = hoverPhotoIndex[item.id] ?? 0;
                       const currentSrc = item.images[activeIdx] ?? item.images[0];
