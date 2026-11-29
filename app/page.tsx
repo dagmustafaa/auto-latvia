@@ -959,7 +959,9 @@ export default function HomePage() {
     setSelectedId(null);
     setChatSentFeedback("");
     if (window.location.hash) {
-      window.history.pushState("", document.title, window.location.pathname + window.location.search);
+      try {
+      window.history.pushState(null, document.title, window.location.pathname + window.location.search);
+    } catch {}
     }
   }
 
