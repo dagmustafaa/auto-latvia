@@ -858,7 +858,16 @@ export default function HomePage() {
       .select("*")
       .or(`sender_id.eq.${uid},receiver_id.eq.${uid}`)
       .order("created_at", { ascending: false });
-    if (msgs) setMessagesList(msgs as ChatMessage[]);
+    if (msgs) {
+      setMessagesList((prev) => {
+        const dbList = msgs as ChatMessage[];
+        const dbIds = new Set(dbList.map((m) => String(m.id)));
+        const localOnly = (Array.isArray(prev) ? prev : []).filter(
+          (m) => !dbIds.has(String(m.id)) && String(m.id).startsWith("offer-")
+        );
+        return [...localOnly, ...dbList];
+      });
+    }
 
     const { data: notifs } = await supabase
       .from("notifications")
@@ -940,6 +949,7 @@ export default function HomePage() {
       setSelectedId(parsedId);
       setDetailPhotoIndex(0);
       setChatSentFeedback("");
+    setOfferSentStatus("");
     }
     syncFromHash();
     window.addEventListener("hashchange", syncFromHash);
