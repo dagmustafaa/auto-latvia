@@ -925,7 +925,6 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!user) {
-      setMessagesList([]);
       setNotificationsList([]);
       return;
     }
@@ -1852,7 +1851,7 @@ export default function HomePage() {
                     <p className="text-xs text-slate-400">No messages yet.</p>
                   ) : (
                     messagesList.map((m) => {
-                      const otherUserId = m.sender_id === user.id ? m.receiver_id : m.sender_id;
+                      const otherUserId = m.sender_id === user?.id ? m.receiver_id : m.sender_id;
                       const relatedListing = allListings.find((l) => l.id === m.listing_id);
                       return (
                         <div
