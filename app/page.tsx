@@ -1909,6 +1909,33 @@ export default function HomePage() {
                 const currentThread =
                   threads.find((th) => th.listingId === activeThreadId) ?? threads[0];
 
+                const matchedListingForHeader = allListings.find(
+                  (l) => String(l.id) === String(currentThread.listingId)
+                );
+                const fullCarTitle = matchedListingForHeader
+                  ? [matchedListingForHeader.brand, matchedListingForHeader.model, matchedListingForHeader.year]
+                      .filter(Boolean)
+                      .join(" ") || currentThread.title
+                  : currentThread.title;
+
+                const otherMsg = [...currentThread.messages]
+                  .reverse()
+                  .find((m) => {
+                    const r = m as unknown as Record<string, unknown>;
+                    return r.sender_id && r.sender_id !== user?.id && r.sender_id !== "guest";
+                  });
+                const otherRec = (otherMsg ?? currentThread.last) as unknown as Record<string, unknown>;
+                const sellerDisplayName =
+                  String(
+                    otherRec?.seller_name ||
+                      otherRec?.receiver_name ||
+                      (otherRec?.sender_id && otherRec.sender_id !== user?.id && otherRec.sender_id !== "guest"
+                        ? otherRec?.sender_name
+                        : "") ||
+                      (matchedListingForHeader as unknown as Record<string, unknown>)?.seller_name ||
+                      "Seller"
+                  ).trim() || "Seller";
+
                 const targetListing =
                   allListings.find((l) => String(l.id) === currentThread.listingId) ??
                   ({
@@ -1980,8 +2007,8 @@ export default function HomePage() {
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="truncate text-xs font-extrabold text-amber-400">
-                                {th.title}
-                              </span>
+    {th.title}
+  </span>
                               <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold text-slate-200">
                                 {th.messages.length}
                               </span>
@@ -1995,8 +2022,27 @@ export default function HomePage() {
                     </div>
 
                     <div className="md:col-span-8 flex flex-col justify-between min-h-[320px]">
-                      <div className="border-b border-white/10 pb-2.5 mb-3 flex items-center justify-between">
-                        <div className="text-xs font-extrabold text-white">{currentThread.title}</div>
+                      <div className="border-b border-white/10 pb-2.5 mb-3 flex flex-wrap items-center justify-between gap-2">
+    <div className="min-w-0">
+      <div className="truncate text-xs font-extrabold text-white">
+        {sellerDisplayName} • <span className="text-amber-400">{fullCarTitle}</span>
+      </div>
+    </div>
+    <button
+      type="button"
+      onClick={() => {
+        const matched = allListings.find((l) => String(l.id) === String(currentThread.listingId));
+        const targetId = matched ? matched.id : currentThread.listingId;
+        setIsAccountOpen(false);
+        setSelectedId(targetId);
+        try {
+          window.history.pushState(null, document.title, `${window.location.pathname}${window.location.search}#ad=${encodeURIComponent(String(targetId))}`);
+        } catch {}
+      }}
+      className="rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-[11px] font-extrabold text-amber-300 hover:bg-amber-400 hover:text-slate-950 transition cursor-pointer shrink-0"
+    >
+      {lang === "lv" ? "Skatīt sludinājumu" : lang === "ru" ? "Открыть объявление" : "View listing"} →
+    </button>
                         <div className="text-[11px] text-slate-400">
                           {currentThread.messages.length} {lang === "lv" ? "ziņojumi" : lang === "ru" ? "сообщений" : "messages"}
                         </div>
